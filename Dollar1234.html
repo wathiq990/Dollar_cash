@@ -1,0 +1,499 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استثمر ذكياً - المنصة المتكاملة</title>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f6fa; }
+        
+        /* زر تبديل اللغة */
+        #lang-switcher { position: fixed; top: 15px; left: 15px; z-index: 9999; display: flex; gap: 5px; }
+        .lang-btn { background: #34495e; color: white; border: none; padding: 5px 12px; border-radius: 5px; cursor: pointer; font-size: 12px; }
+
+        #auth-page, #reward-page, #admin-page {
+            display: none; min-height: 100vh; justify-content: center; align-items: center; padding: 20px;
+        }
+        #auth-page { background: linear-gradient(135deg, #1abc9c, #16a085); }
+        #reward-page { background: #2c3e50; color: white; }
+        #admin-page { background: #f1f2f6; flex-direction: column; }
+
+        .container { 
+            background: rgba(0,0,0,0.8); padding: 30px; border-radius: 20px; 
+            width: 100%; max-width: 400px; text-align: center; color: white;
+        }
+        
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; }
+        
+        .btn { 
+            width: 100%; padding: 12px; border-radius: 8px; border: none; 
+            background-color: #e74c3c; color: #fff; font-weight: bold; cursor: pointer; 
+            transition: 0.3s; margin-top: 10px;
+        }
+        .btn:hover { opacity: 0.9; transform: scale(1.02); }
+        .btn-green { background: #27ae60; }
+        .btn-blue { background: #3498db; }
+        .btn-purple { background: #8e44ad; }
+        .btn-orange { background: #e67e22; }
+        .btn-gold { background: #b8860b; }
+
+        #invest-page .plans { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px 10px; }
+        .card { 
+            background: #fff; border-radius: 15px; padding: 25px; width: 90%; max-width: 350px; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); color: #333; text-align: center; transition: 0.3s;
+        }
+        .card:hover { transform: translateY(-5px); }
+        .card h2 { font-size: 2rem; margin: 10px 0; color: #2c3e50; }
+        .card .expected-label { color: #27ae60; font-weight: bold; }
+
+        .card.vip { border: 3px solid #ffd700; background: linear-gradient(145deg, #fffdf0, #f9f1d0); }
+        .card.imperial { 
+            background: #1a1a1a; color: white; border: 3px solid #ffd700; 
+            background: linear-gradient(-45deg, #1a1a1a, #4a3c1e, #1a1a1a);
+        }
+        .card.imperial h2 { color: #ffd700; }
+
+        .admin-user-item { 
+            background: white; padding: 15px; border-radius: 10px; margin-bottom: 10px; 
+            display: flex; justify-content: space-between; align-items: center; 
+            width: 100%; max-width: 600px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
+        }
+
+        @media (min-width: 768px) {
+            #invest-page .plans { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+        }
+
+        #timerContainer { position: relative; width: 180px; height: 180px; margin: 20px auto; }
+        #timerCanvas { position: absolute; top: 0; left: 0; }
+        #timerText { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.5em; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="lang-switcher">
+        <button class="lang-btn" onclick="setLanguage('ar')">AR</button>
+        <button class="lang-btn" onclick="setLanguage('en')">EN</button>
+    </div>
+
+    <div id="auth-page" style="display: flex;">
+        <div class="container" id="loginContainer">
+            <h1 id="txt-loginTitle">مرحباً بعودتك</h1>
+            <input type="email" id="loginEmail" placeholder="البريد الإلكتروني">
+            <input type="password" id="loginPassword" placeholder="كلمة المرور">
+            <button class="btn" id="loginBtn">تسجيل الدخول</button>
+            <p id="txt-noAccount">ليس لديك حساب؟ <span id="showRegister" style="text-decoration:underline; cursor:pointer;">سجل الآن</span></p>
+        </div>
+
+        <div class="container" id="registerContainer" style="display:none;">
+            <h1 id="txt-registerTitle">إنشاء حساب</h1>
+            <input type="text" id="regName" placeholder="الاسم الكامل">
+            <input type="email" id="regEmail" placeholder="البريد الإلكتروني">
+            <input type="password" id="regPassword" placeholder="كلمة المرور">
+            <button class="btn" id="registerBtn">إنشاء حساب</button>
+            <p id="txt-haveAccount">لديك حساب؟ <span id="showLogin" style="text-decoration:underline; cursor:pointer;">سجل دخول</span></p>
+        </div>
+    </div>
+
+    <div id="invest-page" style="display: none; padding: 20px; text-align: center;">
+        <div id="admin-access-area"></div>
+        <h1 id="txt-investTitle" style="color: #2c3e50;">عروض الاستثمار الذكي</h1>
+        
+        <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
+            <button class="btn btn-blue" id="goToRewardBtn" style="width: auto;">المكافأة اليومية 🎁</button>
+            <button class="btn" id="logoutBtn" style="background:#95a5a6; width: auto;">خروج</button>
+        </div>
+
+        <div class="plans">
+            <div class="card">
+                <div class="plan-name" style="color: #16a085; font-weight: bold;">خطة البداية</div>
+                <h2>100$</h2>
+                <p><span class="expected-txt">العائد المتوقع:</span> <span class="expected-label">120$</span></p>
+                <a href="https://wa.me/9647816511974" class="btn btn-green join-btn">اشترك الآن</a>
+            </div>
+            <div class="card" style="border: 2px solid #3498db;">
+                <div class="plan-name" style="color: #3498db; font-weight: bold;">الخطة الذهبية ⭐</div>
+                <h2>1,000$</h2>
+                <p><span class="expected-txt">العائد المتوقع:</span> <span class="expected-label">1,200$</span></p>
+                <a href="https://wa.me/9647816511974" class="btn btn-blue join-btn">اشترك الآن</a>
+            </div>
+            <div class="card">
+                <div class="plan-name" style="color: #8e44ad; font-weight: bold;">خطة النمو</div>
+                <h2>5,000$</h2>
+                <p><span class="expected-txt">العائد المتوقع:</span> <span class="expected-label">6,500$</span></p>
+                <a href="https://wa.me/9647816511974" class="btn btn-purple join-btn">اشترك الآن</a>
+            </div>
+            <div class="card" style="border: 2px solid #e67e22;">
+                <div class="plan-name" style="color: #e67e22; font-weight: bold;">خطة الاحتراف 💎</div>
+                <h2>10,000$</h2>
+                <p><span class="expected-txt">العائد المتوقع:</span> <span class="expected-label">14,000$</span></p>
+                <a href="https://wa.me/9647816511974" class="btn btn-orange join-btn">اشترك الآن</a>
+            </div>
+            <div class="card vip">
+                <div class="plan-name" style="color: #b8860b; font-weight: bold;">خطة النخبة 👑</div>
+                <h2>100,000$</h2>
+                <p><span class="expected-txt">العائد المتوقع:</span> <span class="expected-label">150,000$</span></p>
+                <a href="https://wa.me/9647816511974" class="btn btn-gold contact-btn">تواصل مع المستشار</a>
+            </div>
+            <div class="card imperial">
+                <div class="plan-name" style="color: #ffd700; font-weight: bold;">العرض الإمبراطوري 🌍</div>
+                <h2>1,000,000$</h2>
+                <p id="txt-imperialDesc">عائد استثماري خاص ومميز</p>
+                <a href="https://wa.me/9647816511974" class="btn vip-btn" style="background: linear-gradient(to right, #bf953f, #fcf6ba, #b38728); color: #000;">تواصل خاص VIP</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="reward-page">
+        <div class="container">
+            <h2 id="txt-minerTitle">المعدّن اليومي</h2>
+            
+            <div style="margin: 10px 0; border: 1px dashed #f1c40f; padding: 10px; border-radius: 10px;">
+                <p id="txt-adDesc" style="font-size: 0.9em; margin-bottom: 5px;">شاهد إعلان لربح 1 نقطة (غير محدود)</p>
+                <button id="watchAdBtn" class="btn btn-orange" style="margin-top:0;">مشاهدة إعلان 📺</button>
+            </div>
+
+            <div id="timerContainer">
+                <canvas id="timerCanvas" width="180" height="180"></canvas>
+                <div id="timerText">24:00:00</div>
+            </div>
+            <button id="startBtn" class="btn">ابدأ المهمة</button>
+            <div style="margin: 15px 0;">
+                <p><span id="txt-pointsLabel">النقاط:</span> <span id="points">0</span></p>
+                <p><span id="txt-dollarsLabel">الدولارات:</span> $<span id="dollars">0.00</span></p>
+            </div>
+            <button class="btn btn-blue" id="backToInvestBtn">رجوع للرئيسية</button>
+        </div>
+    </div>
+
+    <div id="admin-page">
+        <h2 id="txt-adminTitle" style="color: #2c3e50;">لوحة إدارة النظام 🛠️</h2>
+        <div id="users-list" style="width: 100%; display: flex; flex-direction: column; align-items: center; padding: 10px;"></div>
+        <button class="btn btn-blue" id="adminBackBtn" style="max-width: 200px;" onclick="showPage('invest')">رجوع</button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBA_lEJNkWRzwRKL7xlGHBaPSd367bb2UY",
+            authDomain: "dollar-cash-new.firebaseapp.com",
+            projectId: "dollar-cash-new",
+            storageBucket: "dollar-cash-new.firebasestorage.app",
+            messagingSenderId: "496892689996",
+            appId: "1:496892689996:web:3bd4aae261a48a8c1efee9"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        const ADMIN_EMAIL = "wn41288@gmail.com"; 
+
+        let currentUser = null;
+        let points = 0;
+        let isRunning = false;
+        const totalSecs = 24 * 60 * 60;
+
+        // --- نظام اللغات ---
+        const i18n = {
+            ar: {
+                loginTitle: "مرحباً بعودتك", loginEmail: "البريد الإلكتروني", loginPass: "كلمة المرور", loginBtn: "تسجيل الدخول", noAccount: "ليس لديك حساب؟ سجل الآن",
+                registerTitle: "إنشاء حساب", regName: "الاسم الكامل", regBtn: "إنشاء حساب", haveAccount: "لديك حساب؟ سجل دخول",
+                investTitle: "عروض الاستثمار الذكي", rewardBtn: "المكافأة اليومية 🎁", logoutBtn: "خروج",
+                plans: ["خطة البداية", "الخطة الذهبية ⭐", "خطة النمو", "خطة الاحتراف 💎", "خطة النخبة 👑", "العرض الإمبراطوري 🌍"],
+                expected: "العائد المتوقع:", join: "اشترك الآن", contact: "تواصل مع المستشار", imperialDesc: "عائد استثماري خاص ومميز", vipBtn: "تواصل خاص VIP",
+                minerTitle: "المعدّن اليومي", adDesc: "شاهد إعلان لربح 1 نقطة (غير محدود)", watchAd: "مشاهدة إعلان 📺", startTask: "ابدأ المهمة", points: "النقاط:", dollars: "الدولارات:", back: "رجوع للرئيسية",
+                adminTitle: "لوحة إدارة النظام 🛠️", adminBack: "رجوع", miningWait: "جاري التعدين...", miningAlert: "مبروك! حصلت على 50 نقطة.", adAlert: "حصلت على نقطة واحدة لمشاهدة الإعلان"
+            },
+            en: {
+                loginTitle: "Welcome Back", loginEmail: "Email", loginPass: "Password", loginBtn: "Login", noAccount: "No account? Register now",
+                registerTitle: "Create Account", regName: "Full Name", regBtn: "Sign Up", haveAccount: "Have an account? Login",
+                investTitle: "Smart Investment Offers", rewardBtn: "Daily Reward 🎁", logoutBtn: "Logout",
+                plans: ["Starter Plan", "Gold Plan ⭐", "Growth Plan", "Pro Plan 💎", "Elite Plan 👑", "Imperial Offer 🌍"],
+                expected: "Expected ROI:", join: "Join Now", contact: "Contact Advisor", imperialDesc: "Special and premium investment return", vipBtn: "Private VIP Contact",
+                minerTitle: "Daily Miner", adDesc: "Watch ad to earn 1 point (Unlimited)", watchAd: "Watch Ad 📺", startTask: "Start Mission", points: "Points:", dollars: "Dollars:", back: "Back to Home",
+                adminTitle: "Admin Control Panel 🛠️", adminBack: "Back", miningWait: "Mining...", miningAlert: "Congrats! You got 50 points.", adAlert: "You earned 1 point for watching the ad"
+            }
+        };
+
+        function setLanguage(lang) {
+            const t = i18n[lang];
+            document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+            document.getElementById('txt-loginTitle').innerText = t.loginTitle;
+            document.getElementById('loginEmail').placeholder = t.loginEmail;
+            document.getElementById('loginPassword').placeholder = t.loginPass;
+            document.getElementById('loginBtn').innerText = t.loginBtn;
+            document.getElementById('txt-noAccount').innerHTML = `${t.noAccount.split('?')[0]}? <span id="showRegister" style="text-decoration:underline; cursor:pointer;">${t.noAccount.split('?')[1]}</span>`;
+            
+            document.getElementById('txt-registerTitle').innerText = t.registerTitle;
+            document.getElementById('regName').placeholder = t.regName;
+            document.getElementById('regEmail').placeholder = t.loginEmail;
+            document.getElementById('regPassword').placeholder = t.loginPass;
+            document.getElementById('registerBtn').innerText = t.regBtn;
+            document.getElementById('txt-haveAccount').innerHTML = `${t.haveAccount.split('?')[0]}? <span id="showLogin" style="text-decoration:underline; cursor:pointer;">${t.haveAccount.split('?')[1]}</span>`;
+
+            document.getElementById('txt-investTitle').innerText = t.investTitle;
+            document.getElementById('goToRewardBtn').innerText = t.rewardBtn;
+            document.getElementById('logoutBtn').innerText = t.logoutBtn;
+
+            const planNames = document.querySelectorAll('.plan-name');
+            planNames.forEach((el, i) => el.innerText = t.plans[i]);
+            document.querySelectorAll('.expected-txt').forEach(el => el.innerText = t.expected);
+            document.querySelectorAll('.join-btn').forEach(el => el.innerText = t.join);
+            document.querySelectorAll('.contact-btn').forEach(el => el.innerText = t.contact);
+            document.getElementById('txt-imperialDesc').innerText = t.imperialDesc;
+            document.querySelector('.vip-btn').innerText = t.vipBtn;
+
+            document.getElementById('txt-minerTitle').innerText = t.minerTitle;
+            document.getElementById('txt-adDesc').innerText = t.adDesc;
+            document.getElementById('watchAdBtn').innerText = t.watchAd;
+            document.getElementById('startBtn').innerText = isRunning ? t.miningWait : t.startTask;
+            document.getElementById('txt-pointsLabel').innerText = t.points;
+            document.getElementById('txt-dollarsLabel').innerText = t.dollars;
+            document.getElementById('backToInvestBtn').innerText = t.back;
+            document.getElementById('txt-adminTitle').innerText = t.adminTitle;
+            document.getElementById('adminBackBtn').innerText = t.adminBack;
+
+            // Re-bind click events for span switchers
+            document.getElementById('showRegister').onclick = () => { document.getElementById('loginContainer').style.display='none'; document.getElementById('registerContainer').style.display='block'; };
+            document.getElementById('showLogin').onclick = () => { document.getElementById('registerContainer').style.display='none'; document.getElementById('loginContainer').style.display='block'; };
+            
+            localStorage.setItem('lang', lang);
+        }
+
+        // --- باقي وظائف الكود الأصلية ---
+
+        document.getElementById('registerBtn').onclick = async () => {
+            const email = document.getElementById('regEmail').value;
+            const pass = document.getElementById('regPassword').value;
+            const name = document.getElementById('regName').value;
+            if(!email || !pass || !name) return alert("يرجى ملء كافة الحقول");
+            try {
+                const cred = await auth.createUserWithEmailAndPassword(email, pass);
+                await cred.user.sendEmailVerification();
+                await db.collection("users").doc(cred.user.uid).set({ 
+                    name: name, email: email, points: 0, miningStartTime: null 
+                });
+                alert("تم إنشاء الحساب! يرجى فحص بريدك الإلكتروني وتفعيل الحساب.");
+                auth.signOut();
+                showPage('auth');
+            } catch(e) { alert("خطأ: " + e.message); }
+        };
+
+        document.getElementById('loginBtn').onclick = () => {
+            auth.signInWithEmailAndPassword(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value)
+                .catch(e => alert(e.message));
+        };
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                if (user.emailVerified || user.email === ADMIN_EMAIL) {
+                    currentUser = user; 
+                    showPage('invest');
+                    loadUserData(user.uid); 
+                    checkAdmin(user.email);
+                } else {
+                    alert("يرجى تأكيد بريدك الإلكتروني أولاً.");
+                    auth.signOut();
+                    showPage('auth');
+                }
+            } else { showPage('auth'); }
+        });
+
+        document.getElementById('logoutBtn').onclick = () => auth.signOut();
+
+        function showPage(id) {
+            const pages = ['auth-page', 'invest-page', 'reward-page', 'admin-page'];
+            pages.forEach(p => {
+                const el = document.getElementById(p);
+                if(el) el.style.display = 'none';
+            });
+            const target = document.getElementById(id + (id.includes('-page') ? '' : '-page'));
+            if(target) target.style.display = (id === 'invest') ? 'block' : 'flex';
+            if(id === 'admin') loadAllUsers();
+        }
+
+        function checkAdmin(email) {
+            const area = document.getElementById('admin-access-area');
+            area.innerHTML = "";
+            if (email === ADMIN_EMAIL) {
+                const btn = document.createElement('button');
+                btn.className = "btn btn-purple"; btn.style.maxWidth = "300px"; btn.style.marginBottom = "20px";
+                btn.innerText = "لوحة التحكم 🔐";
+                btn.onclick = () => showPage('admin');
+                area.appendChild(btn);
+            }
+        }
+
+        async function loadAllUsers() {
+            const list = document.getElementById('users-list');
+            list.innerHTML = "تحميل...";
+            const snap = await db.collection("users").get();
+            list.innerHTML = "";
+            snap.forEach(doc => {
+                const u = doc.data();
+                const div = document.createElement('div');
+                div.className = "admin-user-item";
+                div.innerHTML = `
+                    <div style="text-align: right; flex: 1;">
+                        <div style="font-weight: bold;">${u.name || 'مجهول'}</div>
+                        <div style="font-size: 0.85em; color: #666;">${u.email || 'بدون إيميل'}</div>
+                    </div>
+                    <div style="display: flex; gap: 5px;">
+                        <input type="number" id="inp-${doc.id}" value="${u.points}" style="width:70px; margin:0;">
+                        <button onclick="updateUser('${doc.id}')" class="btn btn-green" style="width:50px; padding:5px; margin:0; font-size:12px;">حفظ</button>
+                        <button onclick="deleteUserAccount('${doc.id}', '${u.email}')" class="btn" style="width:50px; padding:5px; margin:0; font-size:12px; background:#e74c3c;">حذف</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        window.deleteUserAccount = async (id, email) => {
+            if(email === ADMIN_EMAIL) return alert("لا يمكن حذف الأدمن");
+            const confirmDelete = confirm(`هل أنت متأكد من حذف مستخدم ${email}؟`);
+            if(confirmDelete) {
+                try {
+                    await db.collection("users").doc(id).delete();
+                    loadAllUsers();
+                } catch(e) { alert("خطأ في الحذف: " + e.message); }
+            }
+        };
+
+        window.updateUser = async (id) => {
+            const newP = document.getElementById(`inp-${id}`).value;
+            await db.collection("users").doc(id).update({ points: parseInt(newP) });
+            alert("تم التحديث");
+        };
+
+        async function loadUserData(uid) {
+            const userRef = db.collection("users").doc(uid);
+            const doc = await userRef.get();
+            if (!doc.exists) {
+                await userRef.set({ email: currentUser.email, name: "User", points: 0, miningStartTime: null });
+                points = 0;
+            } else { points = doc.data().points || 0; }
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('points').innerText = points;
+            document.getElementById('dollars').innerText = (points / 100).toFixed(2);
+        }
+
+        let timerInterval; 
+
+        async function startTimer() {
+            if (isRunning) return;
+            const userRef = db.collection("users").doc(currentUser.uid);
+            const doc = await userRef.get();
+            let startTime = doc.data().miningStartTime;
+            const now = Date.now();
+
+            if (!startTime) {
+                startTime = now;
+                await userRef.update({ miningStartTime: startTime });
+            }
+
+            const elapsed = Math.floor((now - startTime) / 1000);
+            let rem = totalSecs - elapsed;
+
+            if (rem <= 0) {
+                completeMining(userRef);
+                return;
+            }
+
+            isRunning = true;
+            const lang = localStorage.getItem('lang') || 'ar';
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.innerText = i18n[lang].miningWait;
+            if (timerInterval) clearInterval(timerInterval);
+
+            timerInterval = setInterval(() => {
+                const currentNow = Date.now();
+                const currentElapsed = Math.floor((currentNow - startTime) / 1000);
+                const currentRem = totalSecs - currentElapsed;
+                if (currentRem <= 0) {
+                    clearInterval(timerInterval);
+                    completeMining(userRef);
+                } else { updateClock(currentRem); }
+            }, 1000);
+        }
+
+        async function completeMining(userRef) {
+            isRunning = false;
+            if (timerInterval) clearInterval(timerInterval);
+            const lang = localStorage.getItem('lang') || 'ar';
+            const btn = document.getElementById('startBtn');
+            btn.disabled = false;
+            btn.innerText = i18n[lang].startTask;
+            updateClock(0);
+            points += 50; 
+            await userRef.update({ points: points, miningStartTime: null });
+            updateUI();
+            Swal.fire('Done!', i18n[lang].miningAlert, 'success');
+        }
+
+        function updateClock(s) {
+            const h = Math.floor(s / 3600).toString().padStart(2, '0');
+            const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
+            const sec = (s % 60).toString().padStart(2, '0');
+            const targetEl = document.getElementById('timerText');
+            if(targetEl) targetEl.innerText = `${h}:${m}:${sec}`;
+            const canvas = document.getElementById('timerCanvas');
+            if(!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, 180, 180);
+            ctx.beginPath();
+            ctx.arc(90, 90, 80, 0, 2 * Math.PI);
+            ctx.strokeStyle = "#444";
+            ctx.lineWidth = 10;
+            ctx.stroke();
+            const percentage = s / totalSecs;
+            ctx.beginPath();
+            ctx.arc(90, 90, 80, -Math.PI / 2, -Math.PI / 2 + (percentage * 2 * Math.PI));
+            ctx.strokeStyle = "#2ecc71";
+            ctx.lineWidth = 10;
+            ctx.stroke();
+        }
+
+        document.getElementById('watchAdBtn').onclick = async () => {
+            const btn = document.getElementById('watchAdBtn');
+            const lang = localStorage.getItem('lang') || 'ar';
+            const ADS_URL = "https://google.com"; 
+            const adWin = window.open(ADS_URL, '_blank');
+            if(adWin) {
+                btn.disabled = true;
+                setTimeout(async () => {
+                    points += 1;
+                    await db.collection("users").doc(currentUser.uid).update({ points: points });
+                    updateUI();
+                    btn.disabled = false;
+                    Swal.fire('OK', i18n[lang].adAlert, 'success');
+                }, 5000);
+            } else {
+                alert("Please enable popups");
+            }
+        };
+
+        document.getElementById('goToRewardBtn').onclick = async () => {
+            showPage('reward');
+            const doc = await db.collection("users").doc(currentUser.uid).get();
+            if (doc.exists && doc.data().miningStartTime) { startTimer(); } 
+            else { updateClock(totalSecs); }
+        };
+
+        document.getElementById('startBtn').onclick = startTimer;
+        document.getElementById('backToInvestBtn').onclick = () => showPage('invest');
+        
+        // تشغيل اللغة عند البداية
+        window.onload = () => {
+            const savedLang = localStorage.getItem('lang') || 'ar';
+            setLanguage(savedLang);
+        };
+    </script>
+</body>
+</html>
